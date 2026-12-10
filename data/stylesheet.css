@@ -1,4 +1,13 @@
-checkbutton.image-button:checked {
-    background: transparent;
-    border-color: transparent;
+.sessions-popover button.session-item {
+    padding: 6px 12px;
+    border-radius: 0;
+}
+
+.sessions-popover button.session-item:hover,
+.sessions-popover button.session-item:focus-visible {
+    background-color: @selected_bg_color;
+}
+
+.sessions-popover button.session-item:active {
+    background-color: alpha(@accent_color, 0.35);
 }

@@ -100,10 +100,10 @@ namespace Workday {
 
         private void start_count () {
             back_button.set_sensitive (false);
-            Granite.Services.Application.set_badge_visible.begin (true);
             Granite.Services.Application.set_progress_visible.begin (true);
             // Prevent a full_hours notification from showing when resuming a session.
             this.full_hours = this.session_recorder.query_position () / 3600;
+            update_badge (this.full_hours);
             count = Timeout.add_seconds (1, () => {
                 stdout.printf ("On RecordView.start_count () - Timeout.add ()\n");
                 int display_hours;
@@ -121,13 +121,13 @@ namespace Workday {
                 display_minutes = (seconds % 3600) / 60;
                 display_seconds = seconds % 60;
 
-                Granite.Services.Application.set_badge.begin ((int64) display_hours);
                 Granite.Services.Application.set_progress.begin ((float) display_minutes / 60.0);
 
                 show_timer_label (time_label, display_hours, display_minutes, display_seconds);
 
                 if (display_hours > this.full_hours) {
                     this.full_hours = display_hours;
+                    update_badge (this.full_hours);
                     this.send_notification.full_hours (this.full_hours);
                 }
 
@@ -136,7 +136,8 @@ namespace Workday {
         }
 
         public void pause_count () {
-            this.update_badge_and_progress (true, false);
+            update_badge (this.full_hours);
+            Granite.Services.Application.set_progress_visible.begin (false);
 
             pause = true;
             if (count != 0) {
@@ -182,6 +183,18 @@ namespace Workday {
                     return false;
                 });
             }
+        }
+
+        private void update_badge (int completed_hours) {
+            if (completed_hours <= 0) {
+                Granite.Services.Application.set_badge_visible.begin (false);
+                return;
+            }
+
+            // Send the count before making it visible so the Dock never renders a
+            // visible zero as an unspecified/attention badge.
+            Granite.Services.Application.set_badge.begin ((int64) completed_hours);
+            Granite.Services.Application.set_badge_visible.begin (true);
         }
     }
 }

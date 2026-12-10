@@ -60,10 +60,9 @@ namespace Workday {
         public CaptureType capture_mode = CaptureType.SCREEN;
         private Gtk.Box capture_type_grid;
 
-        private Gtk.ToggleButton all;
-        private Gtk.ToggleButton curr_window;
-        private Gtk.ToggleButton selection;
-        private Gtk.Image all_icon;
+        private Gtk.CheckButton all;
+        private Gtk.CheckButton curr_window;
+        private Gtk.CheckButton selection;
         private Gtk.MenuButton prev_sessions;
 
         //Actons Buttons
@@ -124,29 +123,35 @@ namespace Workday {
             countdown = new Countdown (this, this.send_notification);
 
             // Select Screen/Area
-            all = new Gtk.ToggleButton ();
-            all_icon = create_icon ("grab-screen-symbolic");
-            all.set_child (all_icon);
+            all = new Gtk.CheckButton ();
+            all.add_css_class ("image-button");
+            all.set_child (create_capture_option ("grab-screen-symbolic", _("Screen")));
             all.tooltip_text = this.use_portal_capture ?
                 _("Select a monitor to share") :
                 _("Grab the whole screen");
 
-            curr_window = new Gtk.ToggleButton ();
+            curr_window = new Gtk.CheckButton ();
+            curr_window.add_css_class ("image-button");
             curr_window.set_group (all);
-            curr_window.set_child (create_icon ("grab-window-symbolic"));
+            curr_window.set_child (create_capture_option ("grab-window-symbolic", _("Window")));
             curr_window.tooltip_text = this.use_portal_capture ?
                 _("Select a window to share") :
                 _("Window capture requires the portal backend");
             curr_window.set_sensitive (this.use_portal_capture);
 
-            selection = new Gtk.ToggleButton ();
+            selection = new Gtk.CheckButton ();
+            selection.add_css_class ("image-button");
             selection.set_group (all);
-            selection.set_child (create_icon ("grab-area-symbolic"));
+            selection.set_child (create_capture_option ("grab-area-symbolic", _("Area")));
             selection.tooltip_text = _("Area capture is not available in the GTK4 build yet");
             selection.set_sensitive (false);
 
             this.prev_sessions = new Gtk.MenuButton();
-            prev_sessions.set_child (create_icon ("folder-open-symbolic"));
+            prev_sessions.add_css_class ("image-button");
+            prev_sessions.set_child (create_capture_option ("folder-open-symbolic", _("Sessions")));
+            prev_sessions.set_always_show_arrow (true);
+            prev_sessions.set_has_frame (false);
+            prev_sessions.set_valign (Gtk.Align.CENTER);
             prev_sessions.tooltip_text = _("Resume a previous session");
 
             this.populate_sessions_popover (prev_sessions);
@@ -154,13 +159,12 @@ namespace Workday {
             var session_actions = new GLib.SimpleActionGroup ();
             session_actions.add_action_entries (this.action_entries, this);
             this.insert_action_group ("win", session_actions);
-            ((Gtk.Application) this.application).set_accels_for_action ("win.toggle_pause_resume", {"<Alt>p"});
-            ((Gtk.Application) this.application).set_accels_for_action ("win.stop_or_cancel", {"<Alt>s"});
 
             capture_type_grid = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
             capture_type_grid.halign = Gtk.Align.CENTER;
-            capture_type_grid.margin_top = capture_type_grid.margin_bottom = 24;
-            capture_type_grid.margin_start = capture_type_grid.margin_end = 18;
+            capture_type_grid.margin_top = 24;
+            capture_type_grid.margin_bottom = 12;
+            capture_type_grid.margin_start = capture_type_grid.margin_end = 12;
             capture_type_grid.append (all);
             capture_type_grid.append (curr_window);
             capture_type_grid.append (selection);
@@ -197,21 +201,28 @@ namespace Workday {
             // Main content
             content = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
             content.margin_top = 0;
-            content.margin_bottom = 6;
-            content.margin_start = 6;
-            content.margin_end = 6;
+            content.margin_bottom = 13;
+            content.margin_start = 13;
+            content.margin_end = 13;
             content.set_hexpand (true);
+            content.append (capture_type_grid);
             content.append (stack);
             content.append (actions);
 
-            // TitleBar (HeaderBar) with capture_type_grid (Screen/Area selection) attach.
-            var titlebar = new Gtk.HeaderBar ();
-            titlebar.set_title_widget (capture_type_grid);
-            titlebar.add_css_class (Granite.STYLE_CLASS_FLAT);
-            titlebar.add_css_class ("default-decoration");
+            // Screenshot wraps its entire content in a window handle so users can drag
+            // the window from any non-interactive area, not only the options row.
+            var window_handle = new Gtk.WindowHandle ();
+            window_handle.set_child (content);
 
-            set_titlebar (titlebar);
-            set_child (content);
+            // Match the portal dialog: hiding a real custom titlebar suppresses the
+            // title area while retaining GTK's client-side dialog frame and shadow.
+            var hidden_titlebar = new Gtk.Grid ();
+            hidden_titlebar.set_visible (false);
+            set_titlebar (hidden_titlebar);
+            set_child (window_handle);
+
+            add_css_class ("dialog");
+            add_css_class (Granite.STYLE_CLASS_MESSAGE_DIALOG);
 
 
             // Bind Settings - Start
@@ -278,13 +289,6 @@ namespace Workday {
                 }
             });
 
-            var gtk_settings = Gtk.Settings.get_default ();
-            gtk_settings.notify["gtk-application-prefer-dark-theme"].connect (() => {
-                update_icons (gtk_settings.gtk_application_prefer_dark_theme);
-            });
-
-            update_icons (gtk_settings.gtk_application_prefer_dark_theme);
-
             settings_views.update_widgets_visibility ();
         }
 
@@ -294,12 +298,15 @@ namespace Workday {
             return image;
         }
 
-        private void update_icons (bool prefers_dark) {
-            if (prefers_dark) {
-                all_icon.set_from_icon_name ("grab-screen-symbolic-dark");
-            } else {
-                all_icon.set_from_icon_name ("grab-screen-symbolic");
-            }
+        private Gtk.Widget create_capture_option (string icon_name, string label_text) {
+            var image = create_icon (icon_name);
+            var label = new Gtk.Label (label_text);
+            label.add_css_class ("small");
+
+            var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 3);
+            box.append (image);
+            box.append (label);
+            return box;
         }
 
         public void set_button_tooltip (int mode) {
@@ -477,6 +484,11 @@ namespace Workday {
         }
 
         private CaptureSource? request_portal_capture_source (CaptureType requested_mode) {
+            if (Gst.ElementFactory.find ("pipewiresrc") == null) {
+                show_capture_error (_("PipeWire screen capture support is not installed. Install the gstreamer1.0-pipewire package and try again."));
+                return null;
+            }
+
             try {
                 return PortalScreenCastSession.request_capture_source (
                     requested_mode,
@@ -695,6 +707,7 @@ namespace Workday {
                     sensitive = false,
                     has_frame = false
                 };
+                empty_btn.add_css_class ("session-item");
                 popover_grid.append (empty_btn);
             }
             else {
@@ -722,6 +735,7 @@ namespace Workday {
                         hexpand = true,
                         has_frame = false
                     };
+                    sess_btn.add_css_class ("session-item");
                     string target_session = sess_name;
                     sess_btn.set_child (sess_lbl);
                     sess_btn.clicked.connect (() => {
@@ -744,6 +758,7 @@ namespace Workday {
             scrolled_box.set_child (popover_grid);
 
             var prev_sessions_popover = new Gtk.Popover ();
+            prev_sessions_popover.add_css_class ("sessions-popover");
             prev_sessions_popover.set_child (scrolled_box);
 
             prev_sessions_button.popover = prev_sessions_popover;

@@ -56,43 +56,21 @@ namespace Workday {
             add_main_option_entries (options);
 
             settings = new GLib.Settings ("com.github.jedihe.workday");
+            register_actions ();
+        }
+
+        protected override void startup () {
+            base.startup ();
+
             var display = Gdk.Display.get_default ();
             if (display != null) {
                 weak Gtk.IconTheme default_theme = Gtk.IconTheme.get_for_display (display);
                 default_theme.add_resource_path ("/com/github/jedihe/workday");
             }
 
-            var quit_action = new SimpleAction ("quit", null);
-            quit_action.activate.connect (() => {
-                if (window != null) {
-                    if (window.can_quit()) {
-
-                        window.close();
-
-                    } else {
-
-                        window.minimize ();
-                    }
-                }
-            });
-
-            add_action (quit_action);
             set_accels_for_action ("app.quit", {"<Control>q", "Escape"});
-
-            var open_records_folder_action = new SimpleAction ("open-records-folder", VariantType.STRING);
-            open_records_folder_action.activate.connect ((parameter) => {
-                if (parameter == null) {
-                    return;
-                }
-                try {
-                    File records_folder = File.new_for_path (settings.get_string ("folder-dir"));
-                    AppInfo.launch_default_for_uri (records_folder.get_uri (), null);
-                    debug("launch_default_for_uri %s".printf (parameter.get_string ()));
-                } catch (Error e) {
-                    GLib.warning (e.message);
-                }
-            });
-            add_action (open_records_folder_action);
+            set_accels_for_action ("win.toggle_pause_resume", {"<Alt>p"});
+            set_accels_for_action ("win.stop_or_cancel", {"<Alt>s"});
 
             var granite_settings = Granite.Settings.get_default ();
             var gtk_settings = Gtk.Settings.get_default ();
@@ -135,6 +113,40 @@ namespace Workday {
                     current_window.autostart ();
                 }
             }
+        }
+
+        private void register_actions () {
+
+            var quit_action = new SimpleAction ("quit", null);
+            quit_action.activate.connect (() => {
+                if (window != null) {
+                    if (window.can_quit()) {
+
+                        window.close();
+
+                    } else {
+
+                        window.minimize ();
+                    }
+                }
+            });
+
+            add_action (quit_action);
+
+            var open_records_folder_action = new SimpleAction ("open-records-folder", VariantType.STRING);
+            open_records_folder_action.activate.connect ((parameter) => {
+                if (parameter == null) {
+                    return;
+                }
+                try {
+                    File records_folder = File.new_for_path (settings.get_string ("folder-dir"));
+                    AppInfo.launch_default_for_uri (records_folder.get_uri (), null);
+                    debug("launch_default_for_uri %s".printf (parameter.get_string ()));
+                } catch (Error e) {
+                    GLib.warning (e.message);
+                }
+            });
+            add_action (open_records_folder_action);
         }
 
         public static int main (string[] args) {

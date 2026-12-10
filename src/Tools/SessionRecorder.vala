@@ -243,7 +243,7 @@ namespace Workday {
         public void emergency_stop () {
             // Designed to do the absolute minimum to try and preserve the current fragment.
             // Depends on the sync mode for Recorder::stop ().
-            if (this.recorder.is_recording && !this.fragment_split_initiated) {
+            if (this.is_recording && !this.fragment_split_initiated) {
                 recorder.stop (true);
             }
             this.release_capture_source ();
