@@ -27,10 +27,12 @@ namespace Workday {
         private bool pause = false;
         private int seconds;
         private int full_hours;
+        private bool reveal_requested;
         private SessionRecorder session_recorder;
         private SendNotification send_notification;
 
         public signal void request_new_session ();
+        public signal void request_window_reveal ();
 
 
         public RecordView (SendNotification send_notification) {
@@ -81,6 +83,7 @@ namespace Workday {
         public void init_count () {
             seconds = 0;
             pause = false;
+            reveal_requested = false;
             show_timer_label (time_label, 0, 0, 0);
             start_count ();
         }
@@ -116,6 +119,12 @@ namespace Workday {
                 }
 
                 seconds = session_recorder.query_position ();
+
+                int show_window_after = WorkdayApp.settings.get_int ("show-window-after");
+                if (!reveal_requested && show_window_after > 0 && seconds >= show_window_after) {
+                    reveal_requested = true;
+                    request_window_reveal ();
+                }
 
                 display_hours = seconds / 3600;
                 display_minutes = (seconds % 3600) / 60;

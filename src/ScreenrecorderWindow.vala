@@ -181,6 +181,9 @@ namespace Workday {
                 this.stop_recording (false);
                 this.populate_sessions_popover (this.prev_sessions);
             });
+            record_view.request_window_reveal.connect (() => {
+                present ();
+            });
 
             // Right Button
             right_button = new Gtk.Button.with_label (_("Start Session"));

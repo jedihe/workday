@@ -29,8 +29,6 @@ namespace Workday {
         public static GLib.Settings settings;
         private ScreenrecorderWindow? window = null;
 
-        private new OptionEntry[] options;
-
         private bool screen = false;
         private bool win = false;
         private bool area = false;
@@ -48,12 +46,10 @@ namespace Workday {
 
             flags |= ApplicationFlags.HANDLES_COMMAND_LINE;
 
-            options = new OptionEntry[3];
-            options[0] = { "window", 'w', 0, OptionArg.NONE, ref win, _("Capture active window"), null };
-            options[1] = { "area", 'r', 0, OptionArg.NONE, ref area, _("Capture area"), null };
-            options[2] = { "screen", 's', 0, OptionArg.NONE, ref screen, _("Capture the whole screen"), null };
-
-            add_main_option_entries (options);
+            add_main_option ("window", 'w', OptionFlags.NONE, OptionArg.NONE, _("Capture active window"), null);
+            add_main_option ("area", 'r', OptionFlags.NONE, OptionArg.NONE, _("Capture area"), null);
+            add_main_option ("screen", 's', OptionFlags.NONE, OptionArg.NONE, _("Capture the whole screen"), null);
+            add_main_option ("open-sessions-folder", '\0', OptionFlags.NONE, OptionArg.NONE, _("Open Sessions Folder"), null);
 
             settings = new GLib.Settings ("com.github.jedihe.workday");
             register_actions ();
@@ -80,6 +76,21 @@ namespace Workday {
             granite_settings.notify["prefers-color-scheme"].connect (() => {
                 gtk_settings.gtk_application_prefer_dark_theme = granite_settings.prefers_color_scheme == Granite.Settings.ColorScheme.DARK;
             });
+        }
+
+        protected override int command_line (GLib.ApplicationCommandLine command_line) {
+            var command_options = command_line.get_options_dict ();
+
+            if (command_options.contains ("open-sessions-folder")) {
+                open_sessions_directory ();
+                return 0;
+            }
+
+            screen = command_options.contains ("screen");
+            win = command_options.contains ("window");
+            area = command_options.contains ("area");
+            activate ();
+            return 0;
         }
 
         protected override void activate () {
@@ -133,20 +144,34 @@ namespace Workday {
 
             add_action (quit_action);
 
-            var open_records_folder_action = new SimpleAction ("open-records-folder", VariantType.STRING);
-            open_records_folder_action.activate.connect ((parameter) => {
-                if (parameter == null) {
-                    return;
-                }
-                try {
-                    File records_folder = File.new_for_path (settings.get_string ("folder-dir"));
-                    AppInfo.launch_default_for_uri (records_folder.get_uri (), null);
-                    debug("launch_default_for_uri %s".printf (parameter.get_string ()));
-                } catch (Error e) {
-                    GLib.warning (e.message);
-                }
+            var open_sessions_folder_action = new SimpleAction ("open-sessions-folder", null);
+            open_sessions_folder_action.activate.connect (() => {
+                open_sessions_directory ();
             });
-            add_action (open_records_folder_action);
+            add_action (open_sessions_folder_action);
+        }
+
+        private static string get_sessions_directory () {
+            return Path.build_filename (
+                Environment.get_user_special_dir (UserDirectory.VIDEOS),
+                SAVE_FOLDER
+            );
+        }
+
+        private static void open_sessions_directory () {
+            string path = get_sessions_directory ();
+            create_dir_if_missing (path);
+
+            try {
+                string[] argv = {
+                    "io.elementary.files",
+                    "--tab",
+                    path
+                };
+                new GLib.Subprocess.newv (argv, GLib.SubprocessFlags.NONE);
+            } catch (Error e) {
+                GLib.warning ("Failed to open sessions folder: %s", e.message);
+            }
         }
 
         public static int main (string[] args) {

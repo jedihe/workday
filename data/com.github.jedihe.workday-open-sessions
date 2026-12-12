@@ -1,0 +1,5 @@
+#!/bin/sh
+
+sessions_dir="$(xdg-user-dir VIDEOS)/Workday"
+mkdir -p "$sessions_dir" || exit 1
+exec io.elementary.files --tab "$sessions_dir"
