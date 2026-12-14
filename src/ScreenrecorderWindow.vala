@@ -82,12 +82,6 @@ namespace Workday {
         public SendNotification send_notification;
         private bool use_portal_capture;
 
-        private const GLib.ActionEntry[] action_entries = {
-            {"session_resume", on_session_resume, "s"},
-            {"toggle_pause_resume", on_toggle_pause_resume},
-            {"stop_or_cancel", on_stop_or_cancel}
-        };
-
         public ScreenrecorderWindow (Gtk.Application app){
             Object (
                 application: app,
@@ -155,10 +149,6 @@ namespace Workday {
             prev_sessions.tooltip_text = _("Resume a previous session");
 
             this.populate_sessions_popover (prev_sessions);
-
-            var session_actions = new GLib.SimpleActionGroup ();
-            session_actions.add_action_entries (this.action_entries, this);
-            this.insert_action_group ("win", session_actions);
 
             capture_type_grid = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
             capture_type_grid.halign = Gtk.Align.CENTER;
@@ -322,19 +312,13 @@ namespace Workday {
                             break;
 
                         case ButtonsTooltipMode.COUNTDOWN:
-                            right_button.tooltip_markup = Granite.markup_accel_tooltip(
-                                {"<Alt>s"}, _("To cancel the recording")
-                            );
+                            right_button.tooltip_text = _("To cancel the recording");
                             left_button.tooltip_text = "";
                             break;
 
                         case ButtonsTooltipMode.RECORDING:
-                            right_button.tooltip_markup = Granite.markup_accel_tooltip(
-                                {"<Alt>s"}, _("To stop the recording")
-                            );
-                            left_button.tooltip_markup = Granite.markup_accel_tooltip(
-                                {"<Alt>p"}, _("To pause or resume the recording")
-                            );
+                            right_button.tooltip_text = "";
+                            left_button.tooltip_text = "";
                             break;
             }
         }
@@ -438,13 +422,18 @@ namespace Workday {
             }
         }
 
-        private void on_toggle_pause_resume (GLib.SimpleAction action, GLib.Variant? param) {
+        public void toggle_pause_resume () {
             if (session_recorder.is_session_in_progress && !countdown.is_active_cd) {
                 handle_left_button_action ();
             }
         }
 
-        private void on_stop_or_cancel (GLib.SimpleAction action, GLib.Variant? param) {
+        public void stop_or_cancel (bool reveal_window = false) {
+            if (reveal_window) {
+                unminimize ();
+                present ();
+            }
+
             if (countdown.is_active_cd || session_recorder.is_session_in_progress) {
                 handle_right_button_action ();
             }
@@ -647,16 +636,6 @@ namespace Workday {
 
                 return true;
             }
-        }
-
-        private void on_session_resume (GLib.SimpleAction action, GLib.Variant? param) {
-            if (param == null) {
-                return;
-            }
-
-            var session_name = param.get_string ();
-            stdout.printf ("Triggered action: %s, with param: %s\n", action.get_name (), session_name);
-            resume_session_named (session_name);
         }
 
         private void populate_sessions_popover (Gtk.MenuButton prev_sessions_button) {

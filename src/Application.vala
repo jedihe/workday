@@ -50,9 +50,33 @@ namespace Workday {
             add_main_option ("area", 'r', OptionFlags.NONE, OptionArg.NONE, _("Capture area"), null);
             add_main_option ("screen", 's', OptionFlags.NONE, OptionArg.NONE, _("Capture the whole screen"), null);
             add_main_option ("open-sessions-folder", '\0', OptionFlags.NONE, OptionArg.NONE, _("Open Sessions Folder"), null);
+            add_main_option ("toggle-pause", '\0', OptionFlags.NONE, OptionArg.NONE, _("Pause or resume the active recording"), null);
+            add_main_option ("stop", '\0', OptionFlags.NONE, OptionArg.NONE, _("Stop or cancel the active recording"), null);
 
             settings = new GLib.Settings ("com.github.jedihe.workday");
             register_actions ();
+        }
+
+        protected override int handle_local_options (GLib.VariantDict options) {
+            string? action_name = null;
+            if (options.contains ("toggle-pause")) {
+                action_name = "toggle-pause";
+            } else if (options.contains ("stop")) {
+                action_name = "stop";
+            }
+
+            if (action_name == null) {
+                return -1;
+            }
+
+            try {
+                register ();
+                activate_action (action_name, null);
+                return 0;
+            } catch (Error e) {
+                warning ("Failed to activate %s: %s", action_name, e.message);
+                return 1;
+            }
         }
 
         protected override void startup () {
@@ -63,10 +87,6 @@ namespace Workday {
                 weak Gtk.IconTheme default_theme = Gtk.IconTheme.get_for_display (display);
                 default_theme.add_resource_path ("/com/github/jedihe/workday");
             }
-
-            set_accels_for_action ("app.quit", {"<Control>q", "Escape"});
-            set_accels_for_action ("win.toggle_pause_resume", {"<Alt>p"});
-            set_accels_for_action ("win.stop_or_cancel", {"<Alt>s"});
 
             var granite_settings = Granite.Settings.get_default ();
             var gtk_settings = Gtk.Settings.get_default ();
@@ -127,28 +147,27 @@ namespace Workday {
         }
 
         private void register_actions () {
-
-            var quit_action = new SimpleAction ("quit", null);
-            quit_action.activate.connect (() => {
-                if (window != null) {
-                    if (window.can_quit()) {
-
-                        window.close();
-
-                    } else {
-
-                        window.minimize ();
-                    }
-                }
-            });
-
-            add_action (quit_action);
-
             var open_sessions_folder_action = new SimpleAction ("open-sessions-folder", null);
             open_sessions_folder_action.activate.connect (() => {
                 open_sessions_directory ();
             });
             add_action (open_sessions_folder_action);
+
+            var toggle_pause_action = new SimpleAction ("toggle-pause", null);
+            toggle_pause_action.activate.connect (() => {
+                if (window != null) {
+                    window.toggle_pause_resume ();
+                }
+            });
+            add_action (toggle_pause_action);
+
+            var stop_action = new SimpleAction ("stop", null);
+            stop_action.activate.connect (() => {
+                if (window != null) {
+                    window.stop_or_cancel (true);
+                }
+            });
+            add_action (stop_action);
         }
 
         private static string get_sessions_directory () {

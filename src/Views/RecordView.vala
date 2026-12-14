@@ -24,6 +24,7 @@ namespace Workday {
         private Gtk.Label time_label;
         private Gtk.Button back_button;
         private uint count;
+        private uint progress_hide_timeout;
         private bool pause = false;
         private int seconds;
         private int full_hours;
@@ -69,6 +70,9 @@ namespace Workday {
             label_grid.attach (time_label, 0, 2, 1, 1);
 
             append (label_grid);
+
+            // Clear any progress state retained by the Dock from an earlier run.
+            hide_dock_progress ();
         }
 
         public void set_recorder(SessionRecorder session_recorder) {
@@ -103,7 +107,11 @@ namespace Workday {
 
         private void start_count () {
             back_button.set_sensitive (false);
-            Granite.Services.Application.set_progress_visible.begin (true);
+            if (session_recorder.is_recording) {
+                show_dock_progress ();
+            } else {
+                hide_dock_progress ();
+            }
             // Prevent a full_hours notification from showing when resuming a session.
             this.full_hours = this.session_recorder.query_position () / 3600;
             update_badge (this.full_hours);
@@ -140,19 +148,25 @@ namespace Workday {
                     this.send_notification.full_hours (this.full_hours);
                 }
 
-                return session_recorder.is_session_in_progress;
+                if (!session_recorder.is_session_in_progress) {
+                    hide_dock_progress ();
+                    count = 0;
+                    return false;
+                }
+
+                return true;
             });
         }
 
         public void pause_count () {
             update_badge (this.full_hours);
-            Granite.Services.Application.set_progress_visible.begin (false);
 
             pause = true;
             if (count != 0) {
                 GLib.Source.remove (count);
                 count = 0;
             }
+            hide_dock_progress ();
 
             back_button.set_sensitive (true);
         }
@@ -165,18 +179,21 @@ namespace Workday {
         }
 
         public void stop_count () {
-            this.update_badge_and_progress (false, false, (int64) 0, 0.0f);
-
             pause = true;
             if (count != 0) {
                 GLib.Source.remove (count);
                 count = 0;
             }
+            this.update_badge_and_progress (false, false, (int64) 0, 0.0f);
         }
 
         private void update_badge_and_progress (bool badge_visibility, bool progress_visibility, int64? badge_val = null, double? progress_val = null) {
             Granite.Services.Application.set_badge_visible.begin (badge_visibility);
-            Granite.Services.Application.set_progress_visible.begin (progress_visibility);
+            if (progress_visibility) {
+                show_dock_progress ();
+            } else {
+                hide_dock_progress ();
+            }
 
             // Workaround: use a timeout, as setting badge/progress right
             // after visibility does not work at all.
@@ -186,12 +203,38 @@ namespace Workday {
                     return false;
                 });
             }
-            if (progress_val != null) {
+            if (progress_val != null && progress_visibility) {
                 Timeout.add (500, () => {
                     Granite.Services.Application.set_progress.begin (progress_val);
                     return false;
                 });
             }
+        }
+
+        private void show_dock_progress () {
+            if (progress_hide_timeout != 0) {
+                GLib.Source.remove (progress_hide_timeout);
+                progress_hide_timeout = 0;
+            }
+            Granite.Services.Application.set_progress_visible.begin (true);
+        }
+
+        private void hide_dock_progress () {
+            if (progress_hide_timeout != 0) {
+                GLib.Source.remove (progress_hide_timeout);
+            }
+
+            Granite.Services.Application.set_progress.begin (0.0);
+            Granite.Services.Application.set_progress_visible.begin (false);
+
+            // A progress update already queued over D-Bus can arrive after the
+            // visibility update. Reassert hidden after those calls have drained.
+            progress_hide_timeout = Timeout.add (500, () => {
+                Granite.Services.Application.set_progress.begin (0.0);
+                Granite.Services.Application.set_progress_visible.begin (false);
+                progress_hide_timeout = 0;
+                return false;
+            });
         }
 
         private void update_badge (int completed_hours) {
